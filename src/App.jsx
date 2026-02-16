@@ -1,6 +1,37 @@
-import { useState } from 'react';
+import { useState, useRef, useCallback } from 'react';
 import { ChevronRight, Check, X, BookOpen, Brain } from 'lucide-react';
 import { VERB_PATTERNS, getAllVerbs } from './data/verbs';
+
+const useSwipe = (onSwipeLeft, onSwipeRight) => {
+  const touchStart = useRef(null);
+  const touchEnd = useRef(null);
+  const minSwipeDistance = 50;
+
+  const onTouchStart = useCallback((e) => {
+    touchEnd.current = null;
+    touchStart.current = e.targetTouches[0].clientX;
+  }, []);
+
+  const onTouchMove = useCallback((e) => {
+    touchEnd.current = e.targetTouches[0].clientX;
+  }, []);
+
+  const onTouchEnd = useCallback(() => {
+    if (!touchStart.current || !touchEnd.current) return;
+    const distance = touchStart.current - touchEnd.current;
+    if (Math.abs(distance) >= minSwipeDistance) {
+      if (distance > 0) {
+        onSwipeLeft();
+      } else {
+        onSwipeRight();
+      }
+    }
+    touchStart.current = null;
+    touchEnd.current = null;
+  }, [onSwipeLeft, onSwipeRight]);
+
+  return { onTouchStart, onTouchMove, onTouchEnd };
+};
 
 const FlashcardMode = ({ verbs, onBack }) => {
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -33,6 +64,8 @@ const FlashcardMode = ({ verbs, onBack }) => {
 
   const progress = Math.round((masteredVerbs.length / verbs.length) * 100);
 
+  const swipeHandlers = useSwipe(handleNext, handlePrev);
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-50 p-4">
       <div className="max-w-md mx-auto">
@@ -61,7 +94,10 @@ const FlashcardMode = ({ verbs, onBack }) => {
           </div>
         </div>
 
-        <div className="bg-white rounded-xl shadow-lg p-6 mb-4">
+        <div
+          className="bg-white rounded-xl shadow-lg p-6 mb-4"
+          {...swipeHandlers}
+        >
           <div className="text-center mb-4">
             <span className="inline-block bg-indigo-100 text-indigo-700 text-xs px-3 py-1 rounded-full">
               {currentVerb.pattern}
@@ -70,46 +106,64 @@ const FlashcardMode = ({ verbs, onBack }) => {
 
           <div
             onClick={() => setIsFlipped(!isFlipped)}
-            className="cursor-pointer min-h-[280px] flex flex-col items-center justify-center"
+            className="cursor-pointer min-h-[280px] flex flex-col items-center justify-center select-none"
           >
             {!isFlipped ? (
               <div className="text-center">
                 <div className="text-4xl font-bold text-gray-800 mb-3">
                   {currentVerb.inf}
                 </div>
-                <div className="text-lg text-gray-500 mb-6">
+                <div className="text-lg text-gray-500 mb-4">
                   {currentVerb.trans}
                 </div>
+                {currentVerb.ex && (
+                  <div className="text-sm text-gray-600 italic mb-4 px-2">
+                    „{currentVerb.ex.präsens}"
+                  </div>
+                )}
                 <div className="text-sm text-indigo-600">
                   Нажми, чтобы увидеть формы
+                </div>
+                <div className="text-xs text-gray-400 mt-2">
+                  Свайпай влево/вправо для навигации
                 </div>
               </div>
             ) : (
               <div className="text-center w-full">
-                <div className="grid grid-cols-3 gap-4 mb-6">
-                  <div>
-                    <div className="text-xs text-gray-500 mb-1">Infinitiv</div>
-                    <div className="text-xl font-semibold text-gray-800">
+                <div className="space-y-4 mb-4">
+                  <div className="bg-gray-50 rounded-lg p-3">
+                    <div className="text-xs text-gray-500 mb-1">Präsens</div>
+                    <div className="text-lg font-semibold text-gray-800">
                       {currentVerb.inf}
                     </div>
+                    {currentVerb.ex && (
+                      <div className="text-sm text-gray-600 italic mt-1">
+                        „{currentVerb.ex.präsens}"
+                      </div>
+                    )}
                   </div>
-                  <div>
+                  <div className="bg-indigo-50 rounded-lg p-3">
                     <div className="text-xs text-gray-500 mb-1">Präteritum</div>
-                    <div className="text-xl font-semibold text-indigo-600">
+                    <div className="text-lg font-semibold text-indigo-600">
                       {currentVerb.prät}
                     </div>
+                    {currentVerb.ex && (
+                      <div className="text-sm text-gray-600 italic mt-1">
+                        „{currentVerb.ex.prät}"
+                      </div>
+                    )}
                   </div>
-                  <div>
+                  <div className="bg-indigo-50 rounded-lg p-3">
                     <div className="text-xs text-gray-500 mb-1">Partizip II</div>
-                    <div className="text-xl font-semibold text-indigo-600">
+                    <div className="text-lg font-semibold text-indigo-600">
                       {currentVerb.part}
                     </div>
+                    {currentVerb.ex && (
+                      <div className="text-sm text-gray-600 italic mt-1">
+                        „{currentVerb.ex.part}"
+                      </div>
+                    )}
                   </div>
-                </div>
-                <div className="text-sm text-gray-600 mb-4">
-                  Пример: Ich{' '}
-                  <span className="font-semibold">{currentVerb.prät}</span>{' '}
-                  gestern...
                 </div>
               </div>
             )}
